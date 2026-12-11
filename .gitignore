@@ -36,3 +36,6 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+
+# Local working report, deliberately not published.
+docs/REPORT.md
