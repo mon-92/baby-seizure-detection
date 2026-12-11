@@ -1,0 +1,37 @@
+# Privacy: never commit recordings, frames, alerts or anything derived from a real person.
+data/
+recordings/
+captures/
+alerts/
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.wav
+*.npy
+*.npz
+*.csv
+*.jsonl
+
+# Model weights (downloaded on first run)
+models/
+*.task
+*.gguf
+
+# Secrets and local setup
+.env
+.env.*
+.python-version
+.venv/
+.claude/
+
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

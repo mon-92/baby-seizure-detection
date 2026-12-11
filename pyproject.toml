@@ -1,0 +1,39 @@
+[project]
+name = "seizure-detect"
+version = "0.1.0"
+description = "Research prototype: two-stage, local-only detection of rhythmic infant movements."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    # Pinned for privacy: newer wheels send usage metrics to Google (see tests/test_privacy.py).
+    "mediapipe==0.10.33",
+    "numpy>=1.26",
+    "opencv-contrib-python>=4.9",
+    "pydantic>=2.7",
+]
+
+[project.scripts]
+seizure-detect = "seizure_detect.cli:main"
+
+[dependency-groups]
+dev = ["mypy>=1.10", "pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+files = ["src", "tests"]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["mediapipe.*", "cv2.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
