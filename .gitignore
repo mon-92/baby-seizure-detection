@@ -1,5 +1,6 @@
 # Privacy: never commit recordings, frames, alerts or anything derived from a real person.
 data/
+tuning.json
 recordings/
 captures/
 alerts/

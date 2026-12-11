@@ -2,11 +2,11 @@
 
 import sys
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 
 from .alerts import Alert, AlertLog, EpisodeEnd, Source, build_alert, describe
-from .detector import Detector
+from .detector import Check, Detector, DetectorConfig
 from .signals import LIMB_CHANNELS, Sample
 
 TRACKING_LOST_S = 5.0
@@ -23,14 +23,31 @@ def _clock() -> datetime:
     return datetime.now().astimezone()
 
 
+def _explain(time: float, checks: dict[str, Check]) -> str:
+    lines = [f"--- t={time:.1f}s  {'channel':<12}{'Hz':>5}{'rhythm':>8}{'quietest':>10}  result"]
+    for name, check in checks.items():
+        r = check.rhythm
+        numbers = (
+            f"{r.frequency_hz:>5.1f}{r.rhythmicity:>8.2f}{r.quietest_amplitude:>10.3f}"
+            if r
+            else f"{'-':>5}{'-':>8}{'-':>10}"
+        )
+        result = "fails " + ", ".join(check.failed) if check.failed else "RHYTHMIC"
+        lines.append(f"            {name:<12}{numbers}  {result}")
+    return "\n".join(lines)
+
+
 def monitor(
     samples: Iterable[Sample],
     source: Source,
     log: AlertLog,
     say: Callable[[str], None],
     clock: Callable[[], datetime] = _clock,
+    config: DetectorConfig | None = None,
+    explain: bool = False,
 ) -> Summary:
-    detector = Detector()
+    config = config or DetectorConfig()
+    detector = Detector(config)
     summary = Summary()
     alert: Alert | None = None
     last_tracked: float | None = None
@@ -58,8 +75,10 @@ def monitor(
             warned = True
 
         candidate = detector.update(sample)
+        if explain and detector.checks:
+            say(_explain(sample.time, detector.checks))
         if candidate:
-            alert = build_alert(candidate, source, clock())
+            alert = build_alert(candidate, source, clock(), asdict(config))
             summary.alerts += 1
             # Tell people first: a failing disk must not delay or swallow an alert.
             say(("\a" if sys.stdout.isatty() else "") + describe(alert))

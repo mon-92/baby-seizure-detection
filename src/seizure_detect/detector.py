@@ -26,6 +26,14 @@ class DetectorConfig:
 
 
 @dataclass(frozen=True)
+class Check:
+    """Why one channel did or did not count as rhythmic in the latest window."""
+
+    rhythm: Rhythm | None  # None when it was not tracked well enough to analyse
+    failed: tuple[str, ...]  # names of the parameters it did not satisfy
+
+
+@dataclass(frozen=True)
 class Candidate:
     start: float  # beginning of the first window that showed the rhythm
     detected: float
@@ -43,11 +51,14 @@ class Detector:
     _last_rhythm: float = 0.0
     # Set to the episode's approximate length on the update where a reported episode ends.
     ended: float | None = None
+    # Set on updates that analysed a window, empty otherwise.
+    checks: dict[str, Check] = field(default_factory=dict)
 
     def update(self, sample: Sample) -> Candidate | None:
         """Add a frame. Returns a candidate once per continuous rhythmic episode."""
         config = self.config
         self.ended = None
+        self.checks = {}
         self._samples.append(sample)
         while sample.time - self._samples[0].time > config.window_s:
             self._samples.popleft()
@@ -58,7 +69,15 @@ class Detector:
             return None
         self._next_check = sample.time + config.step_s
 
-        channels = self._rhythmic_channels()
+        self.checks = {
+            name: self._check(name)
+            for name in sorted({name for s in self._samples for name in s.values})
+        }
+        channels = {
+            name: check.rhythm
+            for name, check in self.checks.items()
+            if check.rhythm and not check.failed
+        }
         if not channels:
             if self._reported:
                 if sample.time - self._last_rhythm < config.end_after_s:
@@ -77,24 +96,20 @@ class Detector:
         self._reported = True
         return Candidate(self._onset, sample.time, channels)
 
-    def _rhythmic_channels(self) -> dict[str, Rhythm]:
+    def _check(self, name: str) -> Check:
         config = self.config
-        found: dict[str, Rhythm] = {}
-        for name in sorted({name for s in self._samples for name in s.values}):
-            tracked = [s for s in self._samples if name in s.values]
-            if len(tracked) < config.min_coverage * len(self._samples) or len(tracked) < 8:
-                continue
-            times = np.array([s.time for s in tracked])
-            if times[-1] - times[0] < config.min_coverage * config.window_s:
-                continue
-            rhythm = analyse(times, np.array([s.values[name] for s in tracked]))
-            floor = (
-                config.min_face_amplitude if name in FACE_CHANNELS else config.min_limb_amplitude
-            )
-            if (
-                config.min_hz <= rhythm.frequency_hz <= config.max_hz
-                and rhythm.rhythmicity >= config.min_rhythmicity
-                and rhythm.quietest_amplitude >= floor
-            ):
-                found[name] = rhythm
-        return found
+        tracked = [s for s in self._samples if name in s.values]
+        if len(tracked) < config.min_coverage * len(self._samples) or len(tracked) < 8:
+            return Check(None, ("min_coverage",))
+        times = np.array([s.time for s in tracked])
+        if times[-1] - times[0] < config.min_coverage * config.window_s:
+            return Check(None, ("min_coverage",))
+        rhythm = analyse(times, np.array([s.values[name] for s in tracked]))
+        amplitude = "min_face_amplitude" if name in FACE_CHANNELS else "min_limb_amplitude"
+        passed = {
+            "min_hz": rhythm.frequency_hz >= config.min_hz,
+            "max_hz": rhythm.frequency_hz <= config.max_hz,
+            "min_rhythmicity": rhythm.rhythmicity >= config.min_rhythmicity,
+            amplitude: rhythm.quietest_amplitude >= getattr(config, amplitude),
+        }
+        return Check(rhythm, tuple(key for key, ok in passed.items() if not ok))

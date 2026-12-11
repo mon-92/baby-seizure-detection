@@ -45,6 +45,17 @@ uv run seizure-detect alerts               # list saved alerts
 
 The first video or camera run downloads the MediaPipe models into `models/`.
 
+## Tuning
+
+```bash
+uv run seizure-detect params                       # current values and what each does
+uv run seizure-detect set min_rhythmicity 0.7      # saved to tuning.json
+uv run seizure-detect reset                        # back to defaults
+uv run seizure-detect camera --index 0 --explain   # live pass/fail for each body part
+```
+
+Every alert records the parameter values that were in force.
+
 ## Alerts
 
 Alerts are printed with a terminal bell and appended to `alerts/alerts.jsonl`. Records hold times,

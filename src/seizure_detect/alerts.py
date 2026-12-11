@@ -33,6 +33,8 @@ class Alert(BaseModel):
     raised: datetime
     movements: list[Movement]
     verification: Verification = "not_run"
+    # Parameter values in force, so alerts stay comparable after tuning.
+    settings: dict[str, float] = {}
 
 
 class EpisodeEnd(BaseModel):
@@ -44,12 +46,15 @@ class EpisodeEnd(BaseModel):
     duration_s: float  # approximate
 
 
-def build_alert(candidate: Candidate, source: Source, now: datetime) -> Alert:
+def build_alert(
+    candidate: Candidate, source: Source, now: datetime, settings: dict[str, float]
+) -> Alert:
     return Alert(
         id=uuid.uuid4().hex[:8],
         source=source,
         onset=now - timedelta(seconds=candidate.detected - candidate.start),
         raised=now,
+        settings=settings,
         movements=[
             Movement(
                 body_part=name,
