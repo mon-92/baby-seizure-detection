@@ -2,7 +2,7 @@
 
 A research prototype that watches for rhythmic infant movements, running entirely on a local machine.
 
-> **Not a medical device.** It has not been clinically validated and has never been evaluated
+> **Not a medical device.** It has not been clinically validated and has not yet been evaluated
 > against real seizure recordings in this form. Do not use it to monitor a child, or in place of
 > supervision or medical care.
 
@@ -13,7 +13,7 @@ This is a from-scratch rebuild of an earlier prototype whose code was lost.
 | Part | State |
 | --- | --- |
 | Stage 1: landmark tracking and rhythm detection | Working, tested on synthetic signals only |
-| Structured alerts | Planned |
+| Structured alerts and local alert log | Working |
 | Stage 2: local vision-language model verification | Planned |
 | Evaluation of false alarms and latency | Planned |
 
@@ -26,7 +26,8 @@ No accuracy or latency figures are claimed until this code can reproduce them.
    mostly cancels out. Eye and mouth opening are measured relative to their width.
 3. Over a sliding 4-second window, each signal is checked for movement that is rhythmic
    (0.8 to 5 Hz), large enough, and present in every second.
-4. If that continues for 2 more seconds, a candidate is raised (about 6 seconds after onset).
+4. If that continues for 2 more seconds, an alert is raised (about 6 seconds after onset).
+5. The episode ends, and its length is logged, once the rhythm has stopped for 2 seconds.
 
 The thresholds are starting values chosen on synthetic signals, not clinical ones.
 
@@ -39,9 +40,19 @@ uv sync
 uv run seizure-detect synthetic jerks      # no camera needed
 uv run seizure-detect video clip.mp4
 uv run seizure-detect camera --index 0
+uv run seizure-detect alerts               # list saved alerts
 ```
 
 The first video or camera run downloads the MediaPipe models into `models/`.
+
+## Alerts
+
+Alerts are printed with a terminal bell and appended to `alerts/alerts.jsonl`. Records hold times,
+body parts, frequency and size of movement, never images, names or file paths. Because verification
+is not built yet, every record says `"verification": "not_run"`.
+
+The monitor warns when no body has been tracked for 5 seconds, and stops with an error if the
+camera stops sending frames.
 
 ## Privacy
 
@@ -59,6 +70,8 @@ The first video or camera run downloads the MediaPipe models into `models/`.
   has not been measured. Swaddling or a hidden torso stops limb tracking.
 - A face that is small in the frame, as in a full-body view, may not be tracked.
 - Seizures without rhythmic movement are not detected.
+- A camera that freezes without reporting an error is not noticed.
+- The only audible signal is the terminal bell, which may be muted. It is not a bedside alarm.
 
 ## Development
 

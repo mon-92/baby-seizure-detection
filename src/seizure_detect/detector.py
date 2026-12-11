@@ -22,6 +22,7 @@ class DetectorConfig:
     min_limb_amplitude: float = 0.04  # torso lengths
     min_face_amplitude: float = 0.015  # aperture ratio
     min_coverage: float = 0.8  # share of frames in which the channel was tracked
+    end_after_s: float = 2.0  # pause that ends a reported episode, avoiding repeat alerts
 
 
 @dataclass(frozen=True)
@@ -39,10 +40,14 @@ class Detector:
     _rhythm_since: float | None = None
     _onset: float = 0.0
     _reported: bool = False
+    _last_rhythm: float = 0.0
+    # Set to the episode's approximate length on the update where a reported episode ends.
+    ended: float | None = None
 
     def update(self, sample: Sample) -> Candidate | None:
         """Add a frame. Returns a candidate once per continuous rhythmic episode."""
         config = self.config
+        self.ended = None
         self._samples.append(sample)
         while sample.time - self._samples[0].time > config.window_s:
             self._samples.popleft()
@@ -55,9 +60,14 @@ class Detector:
 
         channels = self._rhythmic_channels()
         if not channels:
+            if self._reported:
+                if sample.time - self._last_rhythm < config.end_after_s:
+                    return None
+                self.ended = self._last_rhythm - self._onset
             self._rhythm_since = None
             self._reported = False
             return None
+        self._last_rhythm = sample.time
 
         if self._rhythm_since is None:
             self._rhythm_since = sample.time
